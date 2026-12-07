@@ -76,6 +76,22 @@ asyncio.run(main())
 EOF
 ```
 
+### Testing templates in automations
+
+A Jinja error in an automation does not show up when you save it: the run just
+stops, and HA logs nothing beyond the trace. Two habits catch it:
+
+- **Dry-run every branch** with `POST /api/template`, with the states that
+  actually reach that branch (someone present, the stand old enough, the right
+  hour). A filter that only runs inside a `for` loop or after an `and` is not
+  evaluated when the condition is false, so a quick test passes.
+- **Read the traces the day after** (`trace/list` over the WebSocket, domain
+  `automation`). `state: stopped` with an `error` means the automation never got
+  past that step.
+
+HA's Jinja is not Ansible's: filters such as `extract` do not exist. Use a
+`namespace` and a plain `for` loop instead.
+
 ## Zigbee2MQTT
 
 Through MQTT on the bridge topics, from inside the Mosquitto container:
