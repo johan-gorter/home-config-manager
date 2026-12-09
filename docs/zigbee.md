@@ -89,6 +89,28 @@ Lights on direct binds keep working during such an outage, **provided the
 buttons' parent is not the coordinator** — see
 [light-with-fallback.md](light-with-fallback.md#verifying-it-actually-works).
 
+## When a single bulb is slow or stays on
+
+Symptom: a bulb reacts seconds late, or keeps burning after a fade to off
+while HA, Zigbee2MQTT and the bulb itself all report "off".
+
+1. **Is it the network or the bulb?** Toggle it and compare timestamps: the HA
+   logbook (command) against the Zigbee2MQTT log (the bulb's report). If the
+   report arrives within a second but the light changes seconds later, the
+   network is fine and the bulb itself has hung.
+2. **Compare with an identical bulb.** In Zigbee2MQTT, read the same attributes
+   on both (`/set` with `{"read": {"cluster": "genLevelCtrl", "attributes":
+   [...]}}`, also `genOnOff` and `genBasic`). Equal settings rule out a
+   configuration difference.
+3. **First aid: cut the bulb's power once for 10 seconds** (wall switch or
+   breaker). Not several times in a row: many bulbs factory-reset after about
+   six on/off cycles and then have to be paired again.
+4. If it comes back, swap it with an identical bulb elsewhere. If the fault
+   follows the bulb, replace it.
+
+Cheap bulbs often report no firmware version and get no updates through
+Zigbee2MQTT, so "update the firmware" is usually not an option.
+
 ## Firmware and web UIs
 
 The web UI of many network coordinators has **no login**: anyone on the LAN can
