@@ -111,6 +111,23 @@ while HA, Zigbee2MQTT and the bulb itself all report "off".
 Cheap bulbs often report no firmware version and get no updates through
 Zigbee2MQTT, so "update the firmware" is usually not an option.
 
+## Moving or replacing a device
+
+- **Remove a device from Zigbee2MQTT only once it is really retired.** A lamp
+  that is only moving keeps its pairing: change its area in HA and its Zigbee
+  groups, nothing more. After a remove (especially `force: true`, used when the
+  device is unreachable) it has to be factory-reset and paired again, and HA
+  may bring back its old entity with stale labels — check them.
+- **Factory resets with the wall switch differ per brand, and the timing
+  matters.** Look up the device's page on zigbee2mqtt.io before trying.
+  Some want quick on/off cycles; AwoX/EGLO bulbs want a slow rhythm (off
+  ≥ 30 s, then on 1 s / off 6 s three times, on 12 s / off 6 s twice, then on).
+  Done too quickly, nothing happens and nothing shows up in the log. Open
+  `permit_join` first: the bulb joins by itself right after the reset.
+- **Moving a lamp that is in a button's Zigbee group** (the physical fallback):
+  take it out of the old group, add the new lamp to that group, and check that
+  automations naming the old lamp follow.
+
 ## Firmware and web UIs
 
 The web UI of many network coordinators has **no login**: anyone on the LAN can
