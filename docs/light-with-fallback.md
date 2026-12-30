@@ -156,7 +156,87 @@ When the server is running, Home Assistant adds motion-based control:
 2. **60s after last motion** — dim to 50% (sensor keep_time 30s + 30s wait)
 3. **90s after last motion** — lamp off (additional 30s delay)
 
-The automation uses `mode: restart` so any new motion resets the sequence. This is a single automation instead of separate timer-based rules.
+Any new motion cancels the sequence. This is a single automation instead of separate timer-based rules.
+
+#### Do not overwrite a brightness set by hand
+
+Presence sensors often report "nobody" within seconds, so someone walking in and
+out of a room triggers "motion detected" again and again. If that trigger always
+sets a fixed brightness, it undoes whatever was just set by hand. So:
+
+- **Set a brightness only when the lamp is off.** If it is already on, send a
+  plain `light.turn_on` without brightness: it keeps the current level, and still
+  lights the lamp if HA wrongly thinks it is on (see the end of "Choosing
+  hardware"). The manual level then lasts until the lamp goes off.
+- **Dimming as a warning: remember the level first** and restore that one when
+  someone returns, not the default.
+- **Time-based changes** (day to night level) only for lamps still at the old
+  default.
+
+With `mode: restart` the remembered level is lost, because the new motion kills
+the run that holds it. Use `mode: queued` and let that run wait for motion
+itself:
+
+```yaml
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.room_presence
+    to: "on"
+    id: present
+  - trigger: state
+    entity_id: binary_sensor.room_presence
+    to: "off"
+    for: "00:09:30"
+    id: warning
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: present
+        sequence:
+          - if:
+              - condition: state
+                entity_id: light.room
+                state: "off"
+            then:
+              - action: light.turn_on
+                target: {entity_id: light.room}
+                data: {brightness_pct: 50}
+            else:
+              - action: light.turn_on
+                target: {entity_id: light.room}
+      - conditions:
+          - condition: trigger
+            id: warning
+          - condition: state
+            entity_id: light.room
+            state: "on"
+        sequence:
+          - variables:
+              previous: "{{ state_attr('light.room', 'brightness') | int(128) }}"
+          - action: light.turn_on
+            target: {entity_id: light.room}
+            data: {brightness_pct: 10}
+          - wait_template: "{{ is_state('binary_sensor.room_presence', 'on') }}"
+            timeout: "00:00:30"
+            continue_on_timeout: true
+          - if: "{{ wait.completed }}"
+            then:
+              - action: light.turn_on
+                target: {entity_id: light.room}
+                data: {brightness: "{{ previous }}"}
+            else:
+              - action: light.turn_off
+                target: {entity_id: light.room}
+              # Let the state settle, so a queued "present" run sees "off"
+              - wait_template: "{{ is_state('light.room', 'off') }}"
+                timeout: "00:00:05"
+                continue_on_timeout: true
+```
+
+Saving an automation resets its running `for:` timers. Save it while the lamp is
+off or someone is present; otherwise the lamp stays on until the next visit.
 
 ### Layer 3: HA button automations (override via MQTT)
 
